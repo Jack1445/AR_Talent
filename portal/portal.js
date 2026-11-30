@@ -4,7 +4,9 @@ const $ = id => document.getElementById(id);
 const data = { me: null, jobs: [], recommendations: [], registering: false, manualMode: false, analysisResult: null, chatMessages: [], chatFields: {}, chatBusy: false, chatThinking: false, chatScrollTarget: null, completionAnnounced: false, sessionExpired: false, portalVersionChecked: false, companyPrompted: false, jobPrompted: false, companyOnboarding: false, resumeObjectUrl: null, resumeRequestId: 0 };
 const baseFieldName = "意向base地（eg.北京,上海）";
 const baseOtherFieldName = "意向base地（可多选）-其他-补充内容";
-const requiredPortalRevision = 35;
+const targetCompanyFieldName = "意向投递的目标公司";
+const recruitingCompaniesUrl = "https://miracleplus.feishu.cn/wiki/SzEGwM9Mxi0H7UkcSmacdG2cn1b?from=from_copylink";
+const requiredPortalRevision = 36;
 
 function node(tag, className = "", value = "") {
   const element = document.createElement(tag);
@@ -287,6 +289,13 @@ function renderCandidateForm(me) {
       label.append(mark);
     }
     wrapper.append(label);
+    if (field.name === targetCompanyFieldName) {
+      const recruitingLink = node("a", "field-help-link", "查看正在招聘的校友企业 ↗");
+      recruitingLink.href = recruitingCompaniesUrl;
+      recruitingLink.target = "_blank";
+      recruitingLink.rel = "noopener noreferrer";
+      label.append(recruitingLink);
+    }
     if (field.name === "自荐信") wrapper.append(node("p", "field-note", "鼓励撰写，会让更多校友看到你！"));
     if (field.type === 17) {
       const row = node("div", "file-row");
@@ -476,9 +485,7 @@ async function showDashboard(me) {
   $("dashboard").classList.toggle("candidate-editor-view", role === "candidate" && !useUpload);
   document.body.classList.toggle("candidate-upload-active", useUpload);
   $("dashboard").querySelector(".page-heading").hidden = role === "candidate";
-  if (me.sync?.status === "failed") {
-    message("资料已保存在本地；飞书同步暂时失败，系统会自动重试。");
-  }
+  message("");
   if (role === "candidate") {
     $("submittedBanner").hidden = !me.submitted;
     $("backToChat").hidden = true;
@@ -1463,7 +1470,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       }
       const me = await request("profile", { fields, description: $("candidateDescription").value });
       data.analysisResult = null;
-      await showDashboard(me); message("资料已保存到本地，正在后台同步飞书", true); saveNotice("", true);
+      await showDashboard(me); message(""); saveNotice("", true);
     } catch (error) { message(error.message); saveNotice(error.message, false); }
     finally { if (button) button.disabled = false; }
   });
@@ -1471,7 +1478,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const button = $("toggleCandidate");
     if (button.disabled) return;
     button.disabled = true; button.setAttribute("aria-busy", "true");
-    try { const me = await request("profile", { enabled: !data.me.enabled }); await showDashboard(me); message("推荐状态已更新，正在后台同步飞书", true); }
+    try { const me = await request("profile", { enabled: !data.me.enabled }); await showDashboard(me); message("推荐状态已更新", true); }
     catch (error) { message(error.message); }
     finally { button.disabled = false; button.removeAttribute("aria-busy"); }
   });
@@ -1500,7 +1507,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       data.companyOnboarding = false;
       $("companyDialog").close();
       await showDashboard(me);
-      message("企业信息已保存到本地，正在后台同步飞书", true);
+      message("");
     } catch (error) { status.textContent = error.message; message(error.message); }
     finally { if (button) button.disabled = false; }
   });
@@ -1533,7 +1540,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       $("jobDialog").close();
       clearJobForm();
       await refreshAlumni();
-      message("JD 已保存到本地，正在后台同步飞书", true);
+      message("");
     } catch (error) { message(""); saveNotice(error.message, false); }
     finally { button.disabled = false; }
   });

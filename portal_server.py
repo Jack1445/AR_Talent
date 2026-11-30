@@ -220,7 +220,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/health":
             queue = portal_store.queue_summary() if portal_store.enabled() else None
-            self._json(200, {"ok": True, "candidate_chat": 12, "local_recommendations": True, "alumni_company_fields": 2, "portal_revision": 35, "local_primary": portal_store.enabled(), "sync_queue": queue, "mp_oauth": bool(os.environ.get("MP_OAUTH_CLIENT_ID") and os.environ.get("MP_OAUTH_CLIENT_SECRET"))})
+            self._json(200, {"ok": True, "candidate_chat": 12, "local_recommendations": True, "alumni_company_fields": 2, "portal_revision": 36, "local_primary": portal_store.enabled(), "sync_queue": queue, "mp_oauth": bool(os.environ.get("MP_OAUTH_CLIENT_ID") and os.environ.get("MP_OAUTH_CLIENT_SECRET"))})
             return
         if path in {"/candidate/", "/alumni/"}:
             self._page("index.html")

@@ -269,12 +269,16 @@ class PortalDataTests(unittest.TestCase):
         row = self.client.rows["candidate_output"][0]
         row["fields"]["简历"] = [{"name": "resume.pdf", "file_token": "token"}]
         view = portal_data.account_data(candidate)
-        self.assertEqual([field["name"] for field in view["schema"]], ["姓名", "手机号/微信号", "简历", "意向岗位", "最早到岗时间", "填写时间", "自荐信"])
-        self.assertTrue(next(field for field in view["schema"] if field["name"] == "填写时间")["readonly"])
+        self.assertEqual([field["name"] for field in view["schema"]], ["姓名", "手机号/微信号", "简历", "意向岗位", "最早到岗时间", "自荐信"])
+        self.assertNotIn("填写时间", view["values"])
         portal_data.save_candidate(candidate, form_fields={"姓名": "张三", "意向岗位": ["技术"], "最早到岗时间": 1760000000000})
         self.assertTrue(portal_data.account_data(candidate)["submitted"])
         self.assertEqual(row["fields"]["AR_提交状态"], "已提交")
         self.assertEqual(row["fields"]["意向岗位"], ["技术"])
+        fill_time = row["fields"]["填写时间"]
+        self.assertIsInstance(fill_time, int)
+        portal_data.save_candidate(candidate, form_fields={"姓名": "李四"})
+        self.assertEqual(row["fields"]["填写时间"], fill_time)
         with self.assertRaises(ValueError):
             portal_data.save_candidate(candidate, form_fields={"意向岗位": ["不存在"]})
         with self.assertRaises(ValueError):

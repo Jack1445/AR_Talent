@@ -212,6 +212,16 @@ class PortalStoreTests(unittest.TestCase):
         self.assertEqual(portal_store.get_preference("account-one", "job_order"), ["job-b", "job-a"])
         self.assertEqual(portal_store.pending_records(), [])
 
+    def test_local_only_field_is_saved_without_entering_feishu_queue(self):
+        portal_store.mirror_record("candidate_output", {"record_id": "recOne", "fields": {"姓名": "张三"}})
+        portal_store.merge_fields(
+            "candidate_output", "recOne", {"姓名": "李四", "填写时间": 1760000000000},
+            local_only_fields={"填写时间"},
+        )
+        row = portal_store.get_record("candidate_output", "recOne")
+        self.assertEqual(row["fields"]["填写时间"], 1760000000000)
+        self.assertEqual(row["pending_fields"], {"姓名": "李四"})
+
     def test_sql_schema_cache_is_used_without_calling_feishu(self):
         schema = [{"name": "姓名", "type": 1, "options": [], "required": True, "readonly": False}]
         portal_store.save_schema("candidate_output", schema)
@@ -229,6 +239,7 @@ class PortalStoreTests(unittest.TestCase):
             {"name": "姓名", "type": 1, "options": [], "required": True, "readonly": False},
             {"name": "来源", "type": 3, "options": ["内部"], "required": False, "readonly": False},
             {"name": "意向投递的目标公司", "type": 1, "options": [], "required": False, "readonly": False},
+            {"name": "填写时间", "type": 5, "options": [], "required": False, "readonly": True},
         ]
         portal_store.save_schema("candidate_output", schema)
         with patch.dict(os.environ, {"AR_LOCAL_PRIMARY": "1"}):

@@ -61,7 +61,8 @@ REQUIRED_CANDIDATE_FIELDS = {
     CONSENT_FIELD,
 }
 ALLOWED_WRITES = {"candidate_output", "alumni_output"}
-HIDDEN_CANDIDATE_FIELDS = {"来源", BASE_OTHER_FIELD}
+FILL_TIME_FIELD = "填写时间"
+HIDDEN_CANDIDATE_FIELDS = {"来源", BASE_OTHER_FIELD, FILL_TIME_FIELD}
 
 
 def _visible_candidate_schema(schema: list[dict]) -> list[dict]:
@@ -154,6 +155,10 @@ def candidate_form_schema(client: Client, app_token: str) -> list[dict]:
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _now_milliseconds() -> int:
+    return int(datetime.now(timezone.utc).timestamp() * 1000)
 
 
 def _records(client: Client, app_token: str, kind: str) -> list[dict]:
@@ -418,6 +423,7 @@ def save_candidate(identity: dict, *, name: str | None = None, description: str 
     client, app_token = _client()
     with WRITE_LOCK:
         current = account_data(identity)
+        record = _record(client, app_token, "candidate_output", identity["id"])
         if form_fields is not None:
             if draft:
                 if not current["submitted"]:
@@ -432,9 +438,15 @@ def save_candidate(identity: dict, *, name: str | None = None, description: str 
                     if value is None or value == "" or value == []:
                         raise ValueError(f"请填写{required_name}")
                 fields["AR_提交状态"] = "已提交"
+                if not (record.get("fields") or {}).get(FILL_TIME_FIELD):
+                    fields[FILL_TIME_FIELD] = _now_milliseconds()
         if portal_store.enabled():
-            portal_store.merge_fields("candidate_output", identity["id"], fields)
+            portal_store.merge_fields(
+                "candidate_output", identity["id"], fields,
+                local_only_fields={FILL_TIME_FIELD},
+            )
         else:
+            fields.pop(FILL_TIME_FIELD, None)
             _update(client, app_token, "candidate_output", identity["id"], fields)
     return account_data(identity)
 

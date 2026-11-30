@@ -7,7 +7,17 @@ const context = vm.createContext({
   location: { pathname: "/candidate/" },
   document: { addEventListener() {} },
 });
-vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "portal", "portal.js"), "utf8"), context);
+const source = fs.readFileSync(path.join(__dirname, "..", "portal", "portal.js"), "utf8");
+vm.runInContext(source, context);
+
+assert.doesNotMatch(source, /保存到本地，正在后台同步飞书/);
+assert.doesNotMatch(source, /推荐状态已更新，正在后台同步飞书/);
+assert.doesNotMatch(source, /飞书同步暂时失败/);
+assert.match(source, /意向投递的目标公司/);
+assert.match(source, /查看正在招聘的校友企业 ↗/);
+assert.match(source, /SzEGwM9Mxi0H7UkcSmacdG2cn1b\?from=from_copylink/);
+assert.match(source, /recruitingLink\.target = "_blank"/);
+assert.match(source, /recruitingLink\.rel = "noopener noreferrer"/);
 
 const fields = [
   { name: "姓名", type: 1, required: true },

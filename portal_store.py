@@ -186,17 +186,19 @@ def get_record(kind: str, local_id: str, *, db=None) -> dict | None:
             context.__exit__(None, None, None)
 
 
-def merge_fields(kind: str, local_id: str, fields: dict, *, feishu_record_id: str | None = None) -> dict:
+def merge_fields(kind: str, local_id: str, fields: dict, *, feishu_record_id: str | None = None,
+                 local_only_fields: set[str] | None = None) -> dict:
     """Commit locally and coalesce all unsynced changes for the same record."""
     kind = _kind(kind)
     if not local_id or not isinstance(fields, dict) or not fields:
         raise ValueError("本地保存内容无效")
+    local_only = set(local_only_fields or ())
     with connect() as db:
         current = db.execute("SELECT * FROM portal_records WHERE kind = %s AND local_id = %s FOR UPDATE", (kind, local_id)).fetchone()
         current_fields = dict(current["fields"]) if current else {}
         pending = dict(current["pending_fields"]) if current else {}
         current_fields.update(fields)
-        pending.update(fields)
+        pending.update({name: value for name, value in fields.items() if name not in local_only})
         remote_id = feishu_record_id or (current["feishu_record_id"] if current else None)
         version = int(current["version"] if current else 0) + 1
         row = db.execute("""INSERT INTO portal_records
