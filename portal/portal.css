@@ -255,6 +255,8 @@
 /* Unified AR brand and stronger motion */
 .brand>img.brand-mark{display:block;width:40px;height:40px;border:0;border-radius:13px;background:transparent;box-shadow:0 9px 22px #2038582e;object-fit:contain;transition:transform .3s,filter .3s}.brand:hover>img.brand-mark{transform:translateY(-2px) rotate(-3deg);filter:saturate(1.15)}
 .candidate-upload-active .upload-motion-orbit{animation:scene-orbit 15s linear infinite}.candidate-upload-active .ring-one{border-width:2px;border-color:#759bea72;box-shadow:0 0 55px #7da6ef24;animation:orbit-breathe 3.4s ease-in-out infinite}.candidate-upload-active .ring-two{border-color:#b778d463;animation:orbit-spin 18s linear infinite reverse}.candidate-upload-active .orbit-dot{width:13px;height:13px;box-shadow:0 0 0 5px #ffffffb8,0 0 30px 8px #658ddd6e}.candidate-upload-active .dot-two{width:16px;height:16px;box-shadow:0 0 0 5px #ffffffc9,0 0 34px 10px #b674d379}.candidate-upload-active .dot-three{width:11px;height:11px;box-shadow:0 0 0 5px #ffffffc9,0 0 28px 8px #e3997670}.candidate-upload-active .upload-aurora span{opacity:.9;filter:blur(0)}.candidate-upload-active .candidate-upload-card{animation:candidate-card-in .55s cubic-bezier(.2,.8,.2,1) both,card-glow 4s ease-in-out .55s infinite}.candidate-upload-active .resume-upload-button{animation:upload-button-float 3s ease-in-out infinite}
+
+.candidate-guidance-dialog{width:min(520px,calc(100vw - 36px));max-height:80vh;overflow:auto;padding:34px 36px}.candidate-guidance-dialog p{font-size:15px;line-height:1.7}.candidate-missing-list{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:-5px 0 26px;padding:0;list-style:none}.candidate-missing-list li{padding:7px 10px;border:1px solid #ebc7b8;border-radius:6px;background:#fff6f1;color:#984a34;font-size:13px;font-weight:700}
 @keyframes scene-orbit{to{transform:translate(-50%,-50%) rotate(360deg)}}@keyframes card-glow{50%{box-shadow:0 30px 82px #446aa536,0 0 42px #9e80d11c,0 2px 0 #fff inset}}@keyframes upload-button-float{50%{transform:translateY(-3px);box-shadow:0 17px 34px #17233b3d}}
 
 /* Refined sign-in cover */
@@ -356,6 +358,32 @@ body,.candidate-mode,.alumni-mode{background:var(--talent-paper);color:var(--tal
 /* Structured JD editor with candidate-style required validation. */
 .job-dialog{width:min(760px,calc(100vw - 28px))}.job-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.job-field-card{min-width:0;margin:0;padding:14px;border:1px solid #d4d4cf;border-radius:8px;background:#fff;transition:border-color .18s,background .18s,box-shadow .18s}.job-field-card label,.job-field-card legend{margin:0;color:#303b4d;font-size:13px;font-weight:800}.job-field-card input:not([type=checkbox]),.job-field-card textarea,.job-field-card select{display:block;width:100%;min-height:43px;margin-top:8px;padding:10px 12px;border:1px solid #d8ddd9;border-radius:6px;background:#fff;color:#18202b;outline:0}.job-field-card textarea{min-height:132px;resize:vertical}.job-field-card select{cursor:pointer}.job-field-card input:focus,.job-field-card textarea:focus,.job-field-card select:focus{border-color:#080808;box-shadow:0 0 0 3px #0808080d}.job-field-wide{grid-column:1/-1}.job-required-mark{color:#c34c31}.job-optional-mark{margin-left:5px;color:#8a8a85;font-size:10px;font-weight:700}.job-field-card.required-missing{border-color:#ed6e4b;background:#fff5f1;box-shadow:0 0 0 3px #ed6e4b12}.job-field-card.required-missing label,.job-field-card.required-missing legend{color:#a93f29}.job-field-card.required-missing input:not([type=checkbox]),.job-field-card.required-missing textarea,.job-field-card.required-missing select{border-color:#ef9b82;background:#fffdfa}.job-choice-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.job-choice-grid label{display:inline-flex;align-items:center;gap:7px;padding:8px 10px;border:1px solid #d2d2cd;border-radius:6px;background:#fff;color:#5b5b56;cursor:pointer}.job-choice-grid label:has(input:checked){border-color:#080808;background:#080808;color:#fff}.job-choice-grid input{width:16px;height:16px;margin:0;accent-color:#4e6ea8}@media(max-width:650px){.job-fields-grid{grid-template-columns:1fr}.job-field-wide{grid-column:auto}.job-dialog{padding:22px 18px}}
 
+.job-dialog{width:min(1160px,calc(100vw - 32px));height:min(84vh,760px);max-height:none;overflow:hidden;display:flex;flex-direction:column;padding:24px 28px 18px}
+.job-dialog:not([open]){display:none}
+.job-dialog .dialog-heading{flex:none;margin-bottom:16px}
+#jobForm{display:flex;flex:1;flex-direction:column;min-height:0}
+.job-editor-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:14px;flex:1;min-height:0}
+.job-source-pane,.job-details-pane{min-height:0;min-width:0;overflow:auto;padding:18px;border:1px solid #dce3dc;border-radius:11px;background:#fff}
+.job-source-pane{display:flex;flex-direction:column;gap:8px}
+.job-source-topline{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.job-source-topline h3,.job-pane-heading h3{margin:0;color:#1c2c23;font-size:17px;font-weight:800}
+.job-pane-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+.job-pane-heading p{margin:0;color:#78867b;font-size:12px}
+.job-source-card,.job-source-card.required-missing{display:flex;flex:1;flex-direction:column;min-height:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.job-source-card textarea{flex:1;min-height:240px;margin:0!important;padding:16px!important;border:1px solid #d8e0d8!important;border-radius:8px!important;background:#fcfdfb!important;color:#1d2b22;font-size:14px;line-height:1.7;resize:none}
+.job-source-card.required-missing textarea{border-color:#ed8b70!important;background:#fffaf7!important}
+.job-source-card textarea:focus{border-color:#3b7756!important;background:#fff!important;box-shadow:0 0 0 3px #3b775618!important}
+.job-parse-bar{min-height:18px;color:#6b7e70;font-size:11px;line-height:1.4}
+.job-parse-bar[aria-busy="true"] #jobParseStatus:before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;border:2px solid #8cb39b;border-top-color:#1e7047;border-radius:50%;vertical-align:-2px;animation:job-parse-spin .8s linear infinite}
+@keyframes job-parse-spin{to{transform:rotate(360deg)}}
+.job-parse-switch{display:inline-flex;align-items:center;gap:6px;flex:none;color:#476650;font-size:12px;font-weight:700;cursor:pointer}
+.job-parse-switch input{width:15px;height:15px;accent-color:#267149}
+.job-parse-bar.error{color:#a74e37}
+.job-details-pane .job-fields-grid{gap:12px}
+.job-dialog .dialog-actions{flex:none;align-items:center;margin-top:14px}
+.job-dialog .dialog-actions .switch-row{margin:0 auto 0 0;color:#3a6a4b;font-size:13px}
+@media(max-width:800px){.job-dialog{height:min(94vh,900px);padding:18px 16px}.job-editor-layout{grid-template-columns:1fr;overflow:auto}.job-source-pane,.job-details-pane{overflow:visible}.job-source-card textarea{min-height:220px}.job-dialog .job-fields-grid{grid-template-columns:1fr}.job-dialog .job-field-wide{grid-column:auto}.job-pane-heading{align-items:flex-start;flex-direction:column;gap:3px}}
+
 /* Remembered drag order for active job cards. */
 .job-order-handle{position:relative;flex:none;width:25px;height:34px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;cursor:grab;touch-action:none}.job-order-handle:before{content:"";position:absolute;left:7px;top:8px;width:3px;height:3px;border-radius:50%;background:#777772;box-shadow:0 7px #777772,0 14px #777772,7px 0 #777772,7px 7px #777772,7px 14px #777772}.job-order-handle:hover,.job-order-handle:focus-visible{border-color:#bdbdb8;background:#f2f2ef;outline:0}.job-order-handle:active{cursor:grabbing}.pipeline-job.job-order-dragging{opacity:.36;box-shadow:none;transform:scale(.992)}.job-pipeline-list.sorting-jobs{cursor:grabbing}.job-pipeline-list.sorting-jobs .pipeline-job:not(.job-order-dragging){transition:transform .14s,box-shadow .14s}.job-pipeline-list.sorting-jobs .pipeline-job:hover{transform:none}
 
@@ -370,3 +398,19 @@ body,.candidate-mode,.alumni-mode{background:var(--talent-paper);color:var(--tal
 @media(max-width:1050px){.candidate-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.candidate-profile-grid{grid-template-columns:1fr}}
 .candidate-assessment-summary{display:flex;align-items:flex-start;gap:4px;color:#343431;font-size:13px;line-height:1.65}.candidate-assessment-summary strong{flex:none;color:#2f6f4f}.candidate-assessment-block{margin-top:12px;padding-top:10px;border-top:1px solid #deded9}.candidate-assessment-block>strong{font-size:12px}.candidate-assessment-block ul{display:grid;gap:8px;margin:7px 0 0;padding-left:18px}.candidate-assessment-block li{color:#4a4a46;font-size:12px;line-height:1.6;white-space:pre-line}
+
+/* First submission: compact, readable recommendation choice. */
+.candidate-consent-dialog{width:min(460px,calc(100vw - 32px));max-height:80vh;overflow:auto;padding:28px 30px 26px;text-align:left;box-shadow:6px 6px 0 #080808}
+.candidate-consent-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+.candidate-consent-kicker{color:#398060;font-size:12px;font-weight:800;letter-spacing:.08em}
+.candidate-consent-mark{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#e9f3ed;color:#398060;font-size:17px;font-weight:800}
+.candidate-consent-dialog h2{margin:0 0 15px;color:#111b17;font-size:20px;line-height:1.5;letter-spacing:-.025em}
+.candidate-consent-dialog #candidateConsentText{margin:0 0 16px;color:#4f5c55;font-size:14px;line-height:1.75}
+.candidate-consent-dialog #candidateConsentText span{display:block}
+.candidate-consent-dialog .candidate-contact-note{margin:0 0 14px;padding:10px 12px;border-left:3px solid #4c8965;border-radius:0 6px 6px 0;background:#f1f6f2;color:#335942;font-size:13px;line-height:1.6}
+.candidate-consent-dialog #candidateConsentHint{display:block;margin:0;color:#7c857d;font-size:12px;line-height:1.6}
+.candidate-consent-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:24px}
+.candidate-consent-actions button,.candidate-consent-actions .outline{width:100%;min-width:0;min-height:44px;border-radius:7px;font-size:14px;font-weight:700}
+.candidate-consent-actions .outline{border:1px solid #dfb6af;background:#fff5f3;color:#a84e43;padding:11px 20px;cursor:pointer}
+.candidate-consent-actions .outline:hover,.candidate-consent-actions .outline:focus-visible{border-color:#bd695c;background:#ffe9e5;color:#923c32}
+@media(max-width:480px){.candidate-consent-dialog{padding:24px 22px 22px}.candidate-consent-dialog h2{font-size:18px}}

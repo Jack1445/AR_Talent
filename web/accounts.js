@@ -23,7 +23,7 @@
     if (accountState.loaded && !force) return renderAccounts();
     byId("accountStatus").textContent = "正在读取本地账号…";
     try {
-      const response = await fetch("/api/accounts", { cache: "no-store" });
+      const response = await fetch("api/accounts", { cache: "no-store" });
       const value = await response.json();
       if (!response.ok) throw new Error(value.error || `HTTP ${response.status}`);
       accountState.items = value.items || [];
@@ -86,7 +86,7 @@
       if (submit) submit.disabled = true;
       byId("accountCreateStatus").textContent = "正在创建并写入飞书…";
       try {
-        const response = await fetch("/api/accounts", { method: "POST", headers: { "Content-Type": "application/json", "X-AR-Accounts": "1" }, body: JSON.stringify({ role: byId("accountCreateRole").value, phone: byId("accountCreatePhone").value.trim(), password: byId("accountCreatePassword").value }) });
+        const response = await fetch("api/accounts", { method: "POST", headers: { "Content-Type": "application/json", "X-AR-Accounts": "1" }, body: JSON.stringify({ role: byId("accountCreateRole").value, phone: byId("accountCreatePhone").value.trim(), password: byId("accountCreatePassword").value }) });
         const value = await response.json();
         if (!response.ok) throw new Error(value.error || `HTTP ${response.status}`);
         byId("accountCreateDialog").close();
@@ -101,7 +101,7 @@
       byId("accountDeleteStatus").textContent = "正在删除本地及飞书关联数据…";
       try {
         const role = byId("accountDeleteRole").value, id = byId("accountDeleteId").value, phone = byId("accountDeletePhone").value.trim();
-        const response = await fetch(`/api/accounts/${encodeURIComponent(role)}/${encodeURIComponent(id)}?phone=${encodeURIComponent(phone)}`, { method: "DELETE", headers: { "X-AR-Accounts": "1" } });
+        const response = await fetch(`api/accounts/${encodeURIComponent(role)}/${encodeURIComponent(id)}?phone=${encodeURIComponent(phone)}`, { method: "DELETE", headers: { "X-AR-Accounts": "1" } });
         const value = await response.json();
         if (!response.ok) throw new Error(value.error || `HTTP ${response.status}`);
         byId("accountDeleteDialog").close();

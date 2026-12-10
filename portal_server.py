@@ -26,6 +26,7 @@ from ar import FeishuError
 import mp_oauth
 import portal_store
 from candidate_ai import chat_reply, parse_resume
+from alumni_job_ai import parse_job
 from portal_data import (
     MpLoginError, _client, _field, account_data, ensure_schema, feedback,
     list_jobs, list_recommendations, login, login_with_mp, register, save_alumni_company,
@@ -178,10 +179,6 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError, urllib.error.URLError, TimeoutError, FeishuError, OSError):
             self._redirect(f"/{role}/?auth_error=1")
             return
-        roles = info.get("roles")
-        if role == "alumni" and not (isinstance(roles, list) and "founder_company_hr" in roles):
-            self._redirect("/alumni/?auth_error=founder_company_hr_required")
-            return
         try:
             identity = login_with_mp(role, info.get("sub"), info.get("phone"))
             account_data(identity)
@@ -220,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/health":
             queue = portal_store.queue_summary() if portal_store.enabled() else None
-            self._json(200, {"ok": True, "candidate_chat": 12, "local_recommendations": True, "alumni_company_fields": 2, "portal_revision": 36, "local_primary": portal_store.enabled(), "sync_queue": queue, "mp_oauth": bool(os.environ.get("MP_OAUTH_CLIENT_ID") and os.environ.get("MP_OAUTH_CLIENT_SECRET"))})
+            self._json(200, {"ok": True, "candidate_chat": 12, "local_recommendations": True, "alumni_company_fields": 2, "portal_revision": 38, "local_primary": portal_store.enabled(), "sync_queue": queue, "mp_oauth": bool(os.environ.get("MP_OAUTH_CLIENT_ID") and os.environ.get("MP_OAUTH_CLIENT_SECRET"))})
             return
         if path in {"/candidate/", "/alumni/"}:
             self._page("index.html")
@@ -413,6 +410,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = remove_candidate_attachment(identity, payload.get("field", ""), payload.get("index"))
             elif action == "company" and role == "alumni":
                 result = save_alumni_company(identity, payload.get("company", ""), payload.get("contact_name"), payload.get("contact_role"))
+            elif action == "job-parse" and role == "alumni":
+                result = parse_job(payload.get("body", ""))
             elif action == "job" and role == "alumni":
                 result = save_job(identity, record_id=payload.get("id", ""), title=payload.get("title", ""), body=payload.get("body", ""), work_location=payload.get("work_location", ""), attendance_mode=payload.get("attendance_mode", ""), job_categories=payload.get("job_categories", []), min_days_per_week=payload.get("min_days_per_week", ""), latest_arrival_date=payload.get("latest_arrival_date", ""), enabled=payload.get("enabled", True))
             elif action == "job-status" and role == "alumni":

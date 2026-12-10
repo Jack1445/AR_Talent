@@ -1,4 +1,4 @@
-<% require "dotenv"; Dotenv.load(".env") %>
+<% require "dotenv"; require "json"; Dotenv.load(".env") %>
 service: alumni-talent
 image: qjctrd/alumni-talent
 
@@ -27,7 +27,7 @@ env:
     AR_PORTAL_ORIGIN: https://match.miracleplus.com
     MP_OAUTH_URL: https://build.miracleplus.com
     AR_LOCAL_PRIMARY: "1"
-    DATABASE_URL: <%= ENV.fetch("DATABASE_URL") %>
+    DATABASE_URL: <%= "postgresql://postgres:#{ERB::Util.url_encode(ENV.fetch("POSTGRES_PASSWORD"))}@alumni-talent-db:5432/alumni_talent" %>
     FEISHU_APP_ID: <%= ENV.fetch("FEISHU_APP_ID") %>
     FEISHU_APP_SECRET: <%= ENV.fetch("FEISHU_APP_SECRET") %>
     MP_OAUTH_CLIENT_ID: <%= ENV.fetch("MP_OAUTH_CLIENT_ID") %>
@@ -35,6 +35,10 @@ env:
     CANDIDATE_AI_BASE_URL: <%= ENV.fetch("CANDIDATE_AI_BASE_URL") %>
     CANDIDATE_AI_MODEL: <%= ENV.fetch("CANDIDATE_AI_MODEL") %>
     CANDIDATE_AI_API_KEY: <%= ENV.fetch("CANDIDATE_AI_API_KEY") %>
+    ALUMNI_JOB_AI_BASE_URL: <%= ENV.fetch("ALUMNI_JOB_AI_BASE_URL", "") %>
+    ALUMNI_JOB_AI_MODEL: <%= ENV.fetch("ALUMNI_JOB_AI_MODEL", "") %>
+    ALUMNI_JOB_AI_API_KEY: <%= ENV.fetch("ALUMNI_JOB_AI_API_KEY", "") %>
+    ALUMNI_JOB_AI_PROMPT: <%= ENV.fetch("ALUMNI_JOB_AI_PROMPT", "").to_json %>
 
 builder:
   context: .

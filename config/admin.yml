@@ -1,0 +1,52 @@
+<% require "dotenv"; require "json"; Dotenv.load(".env") %>
+# 后台（中控）：与门户共用同一镜像、域名和 PostgreSQL，路径 /admin，HTTP Basic 认证。
+# 部署：kamal deploy -c config/admin.yml   （首次且 kamal proxy 未就绪时才用 setup）
+service: alumni-talent-admin
+image: qjctrd/alumni-talent
+
+servers:
+  web:
+    hosts:
+      - alumni-talent
+    cmd: python web_server.py
+
+ssh:
+  user: devops
+
+registry:
+  server: ghcr.io
+  username: qjctrd
+  password:
+    - KAMAL_REGISTRY_PASSWORD
+
+proxy:
+  # 同域名的根路径服务（门户）已持有 TLS 配置；kamal-proxy 要求仅根路径服务声明 TLS。
+  ssl: false
+  host: match.miracleplus.com
+  path_prefix: /admin
+  strip_path_prefix: false
+  app_port: 38479
+  healthcheck:
+    path: /up
+
+env:
+  clear:
+    AR_ADMIN_BIND: 0.0.0.0
+    AR_ADMIN_PORT: "38479"
+    AR_ADMIN_ORIGIN: https://match.miracleplus.com
+    AR_ADMIN_PASSWORD: <%= ENV.fetch("AR_ADMIN_PASSWORD") %>
+    AR_LOCAL_PRIMARY: "1"
+    DATABASE_URL: <%= "postgresql://postgres:#{ERB::Util.url_encode(ENV.fetch("POSTGRES_PASSWORD"))}@alumni-talent-db:5432/alumni_talent" %>
+    FEISHU_APP_ID: <%= ENV.fetch("FEISHU_APP_ID") %>
+    FEISHU_APP_SECRET: <%= ENV.fetch("FEISHU_APP_SECRET") %>
+    MATCH_AI_BASE_URL: "<%= ENV.fetch("MATCH_AI_BASE_URL", "") %>"
+    MATCH_AI_MODEL: "<%= ENV.fetch("MATCH_AI_MODEL", "") %>"
+    MATCH_AI_API_KEY: "<%= ENV.fetch("MATCH_AI_API_KEY", "") %>"
+    ALUMNI_JOB_AI_BASE_URL: "<%= ENV.fetch("ALUMNI_JOB_AI_BASE_URL", "") %>"
+    ALUMNI_JOB_AI_MODEL: "<%= ENV.fetch("ALUMNI_JOB_AI_MODEL", "") %>"
+    ALUMNI_JOB_AI_API_KEY: "<%= ENV.fetch("ALUMNI_JOB_AI_API_KEY", "") %>"
+    ALUMNI_JOB_AI_PROMPT: <%= ENV.fetch("ALUMNI_JOB_AI_PROMPT", "").to_json %>
+
+builder:
+  context: .
+  arch: amd64

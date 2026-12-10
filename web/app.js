@@ -104,7 +104,7 @@ function attachmentHtml(item, source) {
   const name = item.name || "未命名附件";
   const size = item.size ? `${(item.size / 1024 / 1024).toFixed(2)} MB` : "本地附件";
   if (!available) return `<div class="attachment-row"><span class="attachment-left"><span class="attachment-icon">↳</span><span><span class="attachment-name">${escapeHtml(name)}</span><span class="attachment-size">尚未下载到本地</span></span></span></div>`;
-  const url = `../downloads/${encodeURIComponent(source.id)}/${entry.file.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
+  const url = `downloads/${encodeURIComponent(source.id)}/${entry.file.split(/[\\/]/).map(encodeURIComponent).join("/")}`;
   return `<a class="attachment-row" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"><span class="attachment-left"><span class="attachment-icon">↳</span><span><span class="attachment-name">${escapeHtml(name)}</span><span class="attachment-size">${escapeHtml(size)}</span></span></span><span class="attachment-open" aria-hidden="true">↗</span></a>`;
 }
 function showDetail(record, kind) {
@@ -183,7 +183,7 @@ async function loadCatalog() {
   const button = $("refreshButton");
   button.disabled = true;
   try {
-    const response = await fetch(`/api/catalog?t=${Date.now()}`, { cache: "no-store" });
+    const response = await fetch(`api/catalog?t=${Date.now()}`, { cache: "no-store" });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "读取失败");
     state.tables = payload.tables || [];
@@ -211,7 +211,7 @@ async function syncFromFeishu() {
   label.textContent = "正在同步…";
   $("syncFeedback").hidden = true;
   try {
-    const response = await fetch("/api/sync", { method: "POST", headers: { "X-AR-Sync": "1" }, cache: "no-store" });
+    const response = await fetch("api/sync", { method: "POST", headers: { "X-AR-Sync": "1" }, cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     await loadCatalog();
@@ -383,7 +383,7 @@ function showAiConfig(config) {
 }
 async function loadAiConfig() {
   try {
-    const response = await fetch("/api/ai-config", { cache: "no-store" });
+    const response = await fetch("api/ai-config", { cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     showAiConfig(result);
@@ -401,7 +401,7 @@ async function saveAiConfig() {
   button.disabled = true;
   aiStatus("正在保存连接设置…");
   try {
-    const response = await fetch("/api/ai-config", { method: "POST", headers: { "Content-Type": "application/json", "X-AR-Config": "1" }, body: JSON.stringify(data) });
+    const response = await fetch("api/ai-config", { method: "POST", headers: { "Content-Type": "application/json", "X-AR-Config": "1" }, body: JSON.stringify(data) });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     let savedLocally = true;
@@ -422,7 +422,7 @@ async function fetchAiModels() {
   button.disabled = true;
   aiStatus("正在读取模型目录…");
   try {
-    const response = await fetch("/api/ai-models", { method: "POST", headers: { "X-AR-Config": "1" } });
+    const response = await fetch("api/ai-models", { method: "POST", headers: { "X-AR-Config": "1" } });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     state.aiConfig.models = result.models;
@@ -444,7 +444,7 @@ async function testAiConnection() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 35000);
   try {
-    const response = await fetch("/api/ai-test", { method: "POST", headers: { "Content-Type": "application/json", "X-AR-Config": "1" }, body: JSON.stringify(payload), signal: controller.signal });
+    const response = await fetch("api/ai-test", { method: "POST", headers: { "Content-Type": "application/json", "X-AR-Config": "1" }, body: JSON.stringify(payload), signal: controller.signal });
     if (!(response.headers.get("Content-Type") || "").includes("application/json")) throw new Error("本地服务仍是旧版，请重新运行“打开AR网页.cmd”后重试");
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);

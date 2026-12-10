@@ -1,9 +1,12 @@
-"""Loopback-only AR website with a Feishu sync button."""
+"""AR admin website. Local by default; on the server it sits behind HTTP Basic auth at /admin."""
 
 from __future__ import annotations
 
+import base64
+import hmac
 import json
 import mimetypes
+import os
 import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,23 +15,51 @@ from pathlib import Path
 from build_web import DATA, PUBLIC, TABLES, read_json
 from ai_settings import fetch_models, read_settings, save_settings, test_connection as test_match_connection
 from candidate_ai import fetch_models as fetch_candidate_models, read_settings as read_candidate_settings, save_settings as save_candidate_settings, test_connection as test_candidate_connection
+from alumni_job_ai import read_settings as read_alumni_job_settings, save_settings as save_alumni_job_settings, test_connection as test_alumni_job_connection
 from ai_history import get_call, list_calls
 from match_engine import confirm_recommendation, evaluate_item, hard_filter_plan, public_state, tag_item, tag_plan
 from recommendation_store import all_rows as all_recommendations
 
 
-HOST = "127.0.0.1"
-PORT = 38479
+HOST = os.environ.get("AR_ADMIN_BIND", "127.0.0.1")
+PORT = int(os.environ.get("AR_ADMIN_PORT", "38479"))
+ORIGIN = os.environ.get("AR_ADMIN_ORIGIN", f"http://127.0.0.1:{PORT}").rstrip("/")
+ORIGIN_HOST = urllib.parse.urlparse(ORIGIN).netloc
+ADMIN_USER = "admin"
+ADMIN_PASSWORD = os.environ.get("AR_ADMIN_PASSWORD", "")
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
 SYNC_LOCK = threading.Lock()
 MIGRATION_LOCK = threading.Lock()
 LEGACY_MIGRATED = False
-ASSETS = {"index.html", "styles.css", "theme.css", "app.js", "accounts.js", "match.js", "ai_history.js", "favicon.svg", "talent-wordmark.svg", "candidate-ai.html", "candidate-ai.css", "candidate-ai.js"}
+ASSETS = {"index.html", "styles.css", "theme.css", "app.js", "accounts.js", "match.js", "ai_history.js", "favicon.svg", "talent-wordmark.svg", "candidate-ai.html", "candidate-ai.css", "candidate-ai.js", "alumni-job-ai.html", "alumni-job-ai.js"}
 TABLE_IDS = {table["id"] for table in TABLES if table["kind"] in {"candidate_output", "alumni_output"} and not table["archived"]}
 
 
 class Handler(BaseHTTPRequestHandler):
     def _allowed_host(self) -> bool:
-        return self.headers.get("Host") == f"{HOST}:{self.server.server_port}" and self.headers.get("Sec-Fetch-Site") in {None, "none", "same-origin"}
+        return self.headers.get("Host") == ORIGIN_HOST and self.headers.get("Sec-Fetch-Site") in {None, "none", "same-origin"}
+
+    def _gate(self) -> bool:
+        """Require Basic auth when a password is configured, then map /admin/... to the local routes."""
+        if ADMIN_PASSWORD:
+            expected = "Basic " + base64.b64encode(f"{ADMIN_USER}:{ADMIN_PASSWORD}".encode("utf-8")).decode("ascii")
+            if not hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8"), expected.encode("ascii")):
+                self.send_response(401)
+                self.send_header("WWW-Authenticate", 'Basic realm="AR admin", charset="UTF-8"')
+                self.send_header("Content-Length", "0")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return False
+        parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path == "/admin":
+            self.send_response(301)
+            self.send_header("Location", "/admin/" + (f"?{parsed.query}" if parsed.query else ""))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        if parsed.path.startswith("/admin/"):
+            self.path = urllib.parse.urlunsplit(("", "", parsed.path[len("/admin"):], parsed.query, ""))
+        return True
 
     def _headers(self, status: int, content_type: str, size: int) -> None:
         self.send_response(status)
@@ -63,12 +94,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(chunk)
 
     def do_GET(self) -> None:
+        if urllib.parse.urlparse(self.path).path == "/up":
+            self._json(200, {"ok": True})
+            return
+        if not self._gate():
+            return
         if not self._allowed_host():
             self._bytes(403, b"Forbidden")
             return
         path = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
         if path == "/health":
-            self._json(200, {"ok": True, "candidate_ai_test": 10, "match_confirm": True, "match_ai_test": 3, "account_admin": 2, "sql_primary": 3})
+            self._json(200, {"ok": True, "candidate_ai_test": 10, "match_confirm": True, "match_ai_test": 3, "account_admin": 2, "sql_primary": 3, "alumni_job_ai": 3})
             return
         if path == "/api/accounts":
             try:
@@ -95,6 +131,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, read_candidate_settings())
             except Exception:
                 self._json(500, {"error": "无法读取候选人对话 AI 设置"})
+            return
+        if path == "/api/alumni-job-ai-config":
+            try:
+                self._json(200, read_alumni_job_settings())
+            except Exception:
+                self._json(500, {"error": "无法读取校友 JD AI 设置"})
             return
         if path == "/api/match-state":
             try:
@@ -158,7 +200,9 @@ class Handler(BaseHTTPRequestHandler):
         self._bytes(404, b"Not found")
 
     def do_POST(self) -> None:
-        if not self._allowed_host() or self.headers.get("Origin") != f"http://{HOST}:{self.server.server_port}":
+        if not self._gate():
+            return
+        if not self._allowed_host() or self.headers.get("Origin") != ORIGIN:
             self._bytes(403, b"Forbidden")
             return
         if self.path == "/api/accounts":
@@ -203,7 +247,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 self._json(500, {"error": "AI 处理失败，请检查本地服务与模型设置"})
             return
-        if self.path in {"/api/ai-config", "/api/ai-models", "/api/ai-test", "/api/candidate-ai-config", "/api/candidate-ai-models", "/api/candidate-ai-test"}:
+        if self.path in {"/api/ai-config", "/api/ai-models", "/api/ai-test", "/api/candidate-ai-config", "/api/candidate-ai-models", "/api/candidate-ai-test", "/api/alumni-job-ai-config", "/api/alumni-job-ai-test"}:
             if self.headers.get("X-AR-Config") != "1":
                 self._bytes(403, b"Forbidden")
                 return
@@ -211,13 +255,13 @@ class Handler(BaseHTTPRequestHandler):
                 length = int(self.headers.get("Content-Length", "0"))
             except ValueError:
                 length = -1
-            if self.path in {"/api/ai-config", "/api/ai-test", "/api/candidate-ai-config"}:
-                if length < 1 or length > (24000 if self.path == "/api/candidate-ai-config" else 8192) or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
+            if self.path in {"/api/ai-config", "/api/ai-test", "/api/candidate-ai-config", "/api/alumni-job-ai-config"}:
+                if length < 1 or length > (24000 if self.path in {"/api/candidate-ai-config", "/api/alumni-job-ai-config"} else 8192) or self.headers.get("Content-Type", "").split(";")[0] != "application/json":
                     self._json(400, {"error": "设置内容格式无效"})
                     return
                 try:
                     payload = json.loads(self.rfile.read(length))
-                    self._json(200, save_candidate_settings(payload) if self.path == "/api/candidate-ai-config" else test_match_connection(payload) if self.path == "/api/ai-test" else save_settings(payload))
+                    self._json(200, save_candidate_settings(payload) if self.path == "/api/candidate-ai-config" else save_alumni_job_settings(payload) if self.path == "/api/alumni-job-ai-config" else test_match_connection(payload) if self.path == "/api/ai-test" else save_settings(payload))
                 except (ValueError, json.JSONDecodeError) as error:
                     self._json(400, {"error": str(error)})
                 except RuntimeError as error:
@@ -229,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(400, {"error": "获取模型列表不需要请求内容"})
                 return
             try:
-                self._json(200, test_candidate_connection() if self.path == "/api/candidate-ai-test" else fetch_candidate_models() if self.path == "/api/candidate-ai-models" else fetch_models())
+                self._json(200, test_alumni_job_connection() if self.path == "/api/alumni-job-ai-test" else test_candidate_connection() if self.path == "/api/candidate-ai-test" else fetch_candidate_models() if self.path == "/api/candidate-ai-models" else fetch_models())
             except (ValueError, RuntimeError) as error:
                 self._json(400, {"error": str(error)})
             except Exception:
@@ -256,7 +300,9 @@ class Handler(BaseHTTPRequestHandler):
             SYNC_LOCK.release()
 
     def do_DELETE(self) -> None:
-        if not self._allowed_host() or self.headers.get("Origin") != f"http://{HOST}:{self.server.server_port}" or self.headers.get("X-AR-Accounts") != "1":
+        if not self._gate():
+            return
+        if not self._allowed_host() or self.headers.get("Origin") != ORIGIN or self.headers.get("X-AR-Accounts") != "1":
             self._bytes(403, b"Forbidden")
             return
         parsed = urllib.parse.urlparse(self.path)
@@ -279,6 +325,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    if not ADMIN_PASSWORD and HOST not in LOOPBACK_HOSTS:
+        raise SystemExit("拒绝启动：AR_ADMIN_BIND 不是本机地址时必须设置 AR_ADMIN_PASSWORD")
     from ai_history import ensure_schema as ensure_ai_history
     from recommendation_store import ensure_schema as ensure_recommendations
     ensure_ai_history()
@@ -293,7 +341,7 @@ def main() -> None:
     sync_controller = start_portal_sync()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
-    print(f"AR 本地网页：http://{HOST}:{PORT}/", flush=True)
+    print(f"AR 后台：{ORIGIN}/ （绑定 {HOST}:{PORT}，Basic 认证 {'已启用' if ADMIN_PASSWORD else '未启用'}）", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

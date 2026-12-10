@@ -36,7 +36,7 @@ function Test-CurrentServer {
             $reader = New-Object System.IO.StreamReader($response.GetResponseStream())
             try {
                 $health = $reader.ReadToEnd() | ConvertFrom-Json
-                return ([int]$health.candidate_ai_test -eq 10 -and $health.match_confirm -eq $true -and [int]$health.match_ai_test -eq 3 -and [int]$health.account_admin -eq 2 -and [int]$health.sql_primary -eq 3)
+                return ([int]$health.candidate_ai_test -eq 10 -and $health.match_confirm -eq $true -and [int]$health.match_ai_test -eq 3 -and [int]$health.account_admin -eq 2 -and [int]$health.sql_primary -eq 3 -and [int]$health.alumni_job_ai -eq 3)
             }
             finally { $reader.Close() }
         } finally { $response.Close() }

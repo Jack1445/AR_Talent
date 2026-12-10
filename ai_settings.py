@@ -38,11 +38,26 @@ def _valid_base_url(value: str) -> str:
     return value
 
 
+def _env_managed() -> bool:
+    """Server deployments (no keyring) set MATCH_AI_* env vars; those then override the local settings."""
+    return bool(os.environ.get("MATCH_AI_BASE_URL"))
+
+
 def _get_key() -> str:
+    if "MATCH_AI_API_KEY" in os.environ:
+        return os.environ["MATCH_AI_API_KEY"]
     return _keyring().get_password(SERVICE, ACCOUNT) or ""
 
 
 def read_settings() -> dict:
+    if _env_managed():
+        return {
+            "base_url": _valid_base_url(os.environ["MATCH_AI_BASE_URL"]),
+            "model": os.environ.get("MATCH_AI_MODEL", ""),
+            "models": [],
+            "max_concurrency": 3,
+            "has_key": bool(_get_key()),
+        }
     try:
         data = json.loads(CONFIG.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -65,6 +80,8 @@ def read_settings() -> dict:
 
 
 def save_settings(payload: dict) -> dict:
+    if _env_managed():
+        raise ValueError("服务器的 AI 设置由部署环境变量管理，请修改部署配置后重新部署")
     if not isinstance(payload, dict):
         raise ValueError("设置格式无效")
     base_url = _valid_base_url(str(payload.get("base_url", "")))

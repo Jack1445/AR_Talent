@@ -21,7 +21,7 @@ const context = vm.createContext({
   },
 });
 vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "web", "match.js"), "utf8"), context);
-vm.runInContext("matchRequest('/api/match-tag', { kind: 'candidate' })", context).then(
+vm.runInContext("matchRequest('api/match-tag', { kind: 'candidate' })", context).then(
   () => { throw new Error("Expected request timeout"); },
   error => {
     assert.equal(requestedTimeout, 105000);

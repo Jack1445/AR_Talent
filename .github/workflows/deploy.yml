@@ -50,6 +50,10 @@ jobs:
       packages: write
     env:
       AR_CONFIG_JSON: ${{ secrets.AR_CONFIG_JSON }}
+      ALUMNI_JOB_AI_BASE_URL: ${{ secrets.ALUMNI_JOB_AI_BASE_URL }}
+      ALUMNI_JOB_AI_MODEL: ${{ secrets.ALUMNI_JOB_AI_MODEL }}
+      ALUMNI_JOB_AI_API_KEY: ${{ secrets.ALUMNI_JOB_AI_API_KEY }}
+      ALUMNI_JOB_AI_PROMPT: ${{ secrets.ALUMNI_JOB_AI_PROMPT }}
       KAMAL_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4

@@ -6,7 +6,86 @@ const baseFieldName = "意向base地（eg.北京,上海）";
 const baseOtherFieldName = "意向base地（可多选）-其他-补充内容";
 const targetCompanyFieldName = "意向投递的目标公司";
 const recruitingCompaniesUrl = "https://miracleplus.feishu.cn/wiki/SzEGwM9Mxi0H7UkcSmacdG2cn1b?from=from_copylink";
-const requiredPortalRevision = 36;
+const requiredPortalRevision = 38;
+const jobParse = { timer: null, controller: null, revision: 0, manual: new Set() };
+
+function jobParseStatus(text, busy = false, error = false) {
+  $("jobParseStatus").textContent = text;
+  const bar = $("jobParseStatus").parentElement;
+  bar.setAttribute("aria-busy", busy ? "true" : "false");
+  bar.classList.toggle("error", error);
+}
+function cancelJobParse() {
+  clearTimeout(jobParse.timer);
+  jobParse.timer = null;
+  jobParse.revision++;
+  jobParse.controller?.abort();
+  jobParse.controller = null;
+}
+function resetJobParse(existing = false) {
+  cancelJobParse();
+  jobParse.manual.clear();
+  $("jobAutoParse").checked = true;
+  if (existing) {
+    for (const name of ["jobTitle", "jobWorkLocation", "jobAttendanceMode", "jobMinDays", "jobLatestArrivalDate"]) {
+      if ($(name).value) jobParse.manual.add(name);
+    }
+    if (selectedJobCategories().length) jobParse.manual.add("jobCategory");
+  }
+  jobParseStatus(existing ? "修改左侧 JD 后自动解析" : "粘贴 JD 后自动解析");
+}
+const parsedJobControls = {
+  title: "jobTitle", work_location: "jobWorkLocation", attendance_mode: "jobAttendanceMode",
+  min_days_per_week: "jobMinDays", latest_arrival_date: "jobLatestArrivalDate", job_categories: "jobCategory",
+};
+function applyParsedJob(fields) {
+  for (const [name, id] of Object.entries(parsedJobControls)) {
+    if (jobParse.manual.has(id)) continue;
+    const value = fields[name];
+    if (name === "job_categories") {
+      const choices = Array.isArray(value) ? value : [];
+      for (const input of document.querySelectorAll('input[name="jobCategory"]')) input.checked = choices.includes(input.value);
+    } else {
+      $(id).value = typeof value === "string" ? value : "";
+    }
+  }
+  updateJobRequiredStates();
+}
+async function parseJobSource() {
+  if (!$("jobDialog").open || !$("jobAutoParse").checked) return;
+  const body = $("jobBody").value.trim();
+  if (!body) { jobParseStatus("粘贴 JD 后自动解析"); return; }
+  const revision = ++jobParse.revision;
+  const controller = new AbortController();
+  jobParse.controller = controller;
+  jobParseStatus("正在解析…", true);
+  try {
+    const response = await fetch(`${api}/job-parse`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-AR-Portal": "1" },
+      body: JSON.stringify({ body }), signal: controller.signal,
+    });
+    if (response.status === 404) throw new Error("校友端服务尚未加载 JD 解析功能，请重新运行“打开校友端.cmd”并刷新页面。");
+    const result = await response.json();
+    if (revision !== jobParse.revision || !$("jobDialog").open || !$("jobAutoParse").checked) return;
+    if (!response.ok) {
+      if (response.status === 401) showSessionExpired();
+      throw new Error(result.error || `HTTP ${response.status}`);
+    }
+    applyParsedJob(result.fields || {});
+    jobParseStatus(Object.keys(result.fields || {}).length ? "已解析，请核对右侧信息" : "未识别到可填写的信息，请手动补充");
+  } catch (error) {
+    if (revision === jobParse.revision && error.name !== "AbortError" && !data.sessionExpired) jobParseStatus(error.message, false, true);
+  } finally {
+    if (revision === jobParse.revision) jobParse.controller = null;
+  }
+}
+function scheduleJobParse() {
+  cancelJobParse();
+  if (!$("jobAutoParse").checked) { jobParseStatus("自动解析已关闭"); return; }
+  if (!$("jobBody").value.trim()) { jobParseStatus("粘贴 JD 后自动解析"); return; }
+  jobParseStatus("等待停止输入…");
+  jobParse.timer = setTimeout(parseJobSource, 1500);
+}
 
 function node(tag, className = "", value = "") {
   const element = document.createElement(tag);
@@ -29,7 +108,7 @@ function saveNotice(value, ok, successTitle = "保存成功") {
   if (!$("noticeDialog").open) $("noticeDialog").showModal();
 }
 function closeDashboardDialogs() {
-  for (const id of ["feedbackDialog", "companyDialog", "jobDialog", "resumeDialog"]) {
+  for (const id of ["feedbackDialog", "companyDialog", "jobDialog", "resumeDialog", "candidateMissingDialog", "candidateConsentDialog"]) {
     const dialog = $(id);
     if (dialog?.open) dialog.close();
   }
@@ -440,6 +519,23 @@ function updateCandidateRequiredStates() {
     hint.classList.toggle("complete", missing === 0);
   }
 }
+function missingCandidateFields() {
+  const wrappers = new Map([...$("candidateFields").querySelectorAll(".candidate-field")].map(item => [item.dataset.field, item]));
+  return (data.me?.schema || []).filter(field => field.required && !field.readonly && !candidateFieldHasValue(field, wrappers.get(field.name)));
+}
+function showCandidateMissingDialog() {
+  const missing = missingCandidateFields();
+  if (!missing.length) return;
+  $("candidateMissingList").replaceChildren(...missing.map(field => node("li", "", field.name)));
+  $("candidateMissingGo").dataset.field = missing[0].name;
+  $("candidateMissingDialog").showModal();
+}
+function confirmRecommendationStart() {
+  const dialog = $("candidateConsentDialog");
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener("close", () => resolve(dialog.returnValue === "on"), { once: true }));
+}
 function focusCandidateField(name) {
   const wrapper = [...$("candidateFields").querySelectorAll(".candidate-field")].find(item => item.dataset.field === name);
   if (!wrapper) return;
@@ -467,7 +563,7 @@ function openJobEditor() {
   clearJobForm();
   if (!$("jobDialog").open) $("jobDialog").showModal();
   updateJobRequiredStates();
-  $("jobTitle").focus();
+  $("jobBody").focus();
 }
 async function showDashboard(me) {
   data.me = me;
@@ -831,6 +927,7 @@ function renderRecommendations() {
   }
 }
 function editJob(job) {
+  cancelJobParse();
   $("jobId").value = job.id;
   $("jobTitle").value = job.title;
   $("jobBody").value = job.body;
@@ -845,8 +942,9 @@ function editJob(job) {
   $("cancelJobEdit").hidden = false;
   $("jobDialogTitle").textContent = "编辑 JD";
   $("jobDialog").showModal();
+  resetJobParse(true);
   updateJobRequiredStates();
-  $("jobTitle").focus();
+  $("jobBody").focus();
 }
 const alumniCandidateProfileFields = [
   { label: "当前求职类别", aliases: ["当前求职类别（多选）", "当前求职类别"] },
@@ -1260,7 +1358,9 @@ function openFeedbackDialog(rec) {
   $("feedbackDialog").showModal();
 }
 function clearJobForm() {
+  resetJobParse();
   $("jobForm").reset();
+  $("jobAutoParse").checked = true;
   $("jobId").value = "";
   $("jobSubmit").textContent = "保存 JD";
   $("jobDialogTitle").textContent = "新增 JD";
@@ -1303,7 +1403,6 @@ document.addEventListener("DOMContentLoaded", async () => {
       $("oauthLink").href = `/${role}/oauth/start`;
       const authError = new URLSearchParams(location.search).get("auth_error");
       const authMessages = {
-        founder_company_hr_required: "此奇绩账号未关联 founder_company_hr 角色，无法登录校友端。请联系奇绩管理员确认账号角色。",
         invalid_phone: "奇绩账号未返回有效的中国大陆手机号。请在奇绩账号中绑定并验证手机号后重试。",
         phone_mismatch: "奇绩账号手机号与已绑定的候选人账户不一致，请联系管理员核实绑定。",
         phone_in_use: "该手机号已关联其他候选人账户。请联系管理员核实身份并将该账户绑定到你的奇绩账号。",
@@ -1342,6 +1441,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       data.manualMode = true;
       await showDashboard(me);
       window.scrollTo({ top: 0, behavior: "smooth" });
+      showCandidateMissingDialog();
     } catch (error) {
       status.textContent = error.message;
       status.classList.remove("ok");
@@ -1373,10 +1473,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("candidateFields").addEventListener("input", updateCandidateRequiredStates);
   $("candidateFields").addEventListener("change", () => { updateBaseOtherVisibility(); updateCandidateRequiredStates(); });
   $("noticeOk").addEventListener("click", () => {
+    const scrollToTop = role === "candidate" && $("noticeTitle").textContent === "保存成功";
     $("noticeDialog").close();
     if (data.sessionExpired) { data.sessionExpired = false; showAuth(); setAuthMode(false); }
+    else if (scrollToTop) window.scrollTo({ top: 0, behavior: "smooth" });
   });
   $("noticeDialog").addEventListener("cancel", event => { if (data.sessionExpired) event.preventDefault(); });
+  $("candidateMissingGo").addEventListener("click", () => {
+    const name = $("candidateMissingGo").dataset.field;
+    $("candidateMissingDialog").close();
+    requestAnimationFrame(() => focusCandidateField(name));
+  });
+  $("candidateConsentConfirm").addEventListener("click", () => $("candidateConsentDialog").close("on"));
+  $("candidateConsentCancel").addEventListener("click", () => $("candidateConsentDialog").close("off"));
   $("manualFill").addEventListener("click", () => { data.manualMode = true; showDashboard(data.me); });
   $("backToChat").addEventListener("click", () => { data.manualMode = false; showDashboard(data.me); });
   $("chatInput").addEventListener("keydown", event => {
@@ -1462,15 +1571,19 @@ document.addEventListener("DOMContentLoaded", async () => {
           updateCandidateRequiredStates(); focusCandidateField(field.name); throw new Error(`请填写${field.name}`);
         }
       }
+      const firstSubmission = !data.me.submitted;
+      const enabled = firstSubmission ? await confirmRecommendationStart() : data.me.enabled;
       for (const input of uploads) {
         const file = input.files[0];
         if (file.size > 8 * 1024 * 1024) throw new Error(`${input.dataset.field}不能超过 8 MB`);
         const encoded = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.onerror = reject; reader.readAsDataURL(file); });
         await request("resume", { field: input.dataset.field, name: file.name, data: encoded });
       }
-      const me = await request("profile", { fields, description: $("candidateDescription").value });
+      const me = await request("profile", { fields, description: $("candidateDescription").value, ...(firstSubmission ? { enabled } : {}) });
       data.analysisResult = null;
-      await showDashboard(me); message(""); saveNotice("", true);
+      await showDashboard(me); message("");
+      if (firstSubmission && enabled) window.scrollTo({ top: 0, behavior: "smooth" });
+      if (!firstSubmission) saveNotice("", true);
     } catch (error) { message(error.message); saveNotice(error.message, false); }
     finally { if (button) button.disabled = false; }
   });
@@ -1513,6 +1626,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   $("jobForm").addEventListener("input", updateJobRequiredStates);
   $("jobForm").addEventListener("change", updateJobRequiredStates);
+  $("jobBody").addEventListener("input", scheduleJobParse);
+  $("jobAutoParse").addEventListener("change", () => {
+    if ($("jobAutoParse").checked) scheduleJobParse();
+    else { cancelJobParse(); jobParseStatus("自动解析已关闭"); }
+  });
+  for (const type of ["input", "change"]) $("jobForm").querySelector(".job-details-pane").addEventListener(type, event => {
+    const control = event.target.closest("input,select,textarea");
+    if (control) jobParse.manual.add(control.name === "jobCategory" ? "jobCategory" : control.id);
+  });
+  $("jobDialog").addEventListener("close", cancelJobParse);
   enhanceTalentDateInput($("jobLatestArrivalDate"), "最晚到岗日期");
   $("jobForm").addEventListener("submit", async event => {
     event.preventDefault();

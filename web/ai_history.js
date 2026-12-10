@@ -60,7 +60,7 @@ async function showHistoryDetail(id) {
   const detail = document.getElementById("aiHistoryDetail");
   detail.replaceChildren(historyText("p", "ai-history-empty", "正在读取记录…"));
   try {
-    const response = await fetch(`/api/ai-history/${id}`, { cache: "no-store" });
+    const response = await fetch(`api/ai-history/${id}`, { cache: "no-store" });
     const item = await response.json();
     if (!response.ok) throw new Error(item.error || `HTTP ${response.status}`);
     if (aiHistory.selected !== id) return;
@@ -87,7 +87,7 @@ async function loadAiHistory(reset = false) {
     const kind = document.getElementById("aiHistoryKind").value;
     if (kind) params.set("kind", kind);
     if (!reset && aiHistory.items.length) params.set("before", String(aiHistory.items.at(-1).id));
-    const response = await fetch(`/api/ai-history?${params}`, { cache: "no-store" });
+    const response = await fetch(`api/ai-history?${params}`, { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
     if (version !== aiHistory.version) return;

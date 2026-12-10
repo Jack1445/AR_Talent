@@ -193,7 +193,7 @@ function endEvalProgress(summary) {
 async function matchRequest(path, payload, signal) {
   const controller = new AbortController();
   const abort = () => controller.abort();
-  const limit = path === "/api/match-tag" || path === "/api/match-evaluate" ? 105000 : 30000;
+  const limit = path === "api/match-tag" || path === "api/match-evaluate" ? 105000 : 30000;
   let timedOut = false;
   const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, limit);
   signal?.addEventListener("abort", abort, { once: true });
@@ -229,7 +229,7 @@ async function runBoundedQueue(items, limit, shouldStop, processItem) {
 }
 async function loadMatchState() {
   try {
-    const response = await fetch("/api/match-state", { cache: "no-store" });
+    const response = await fetch("api/match-state", { cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     matchUI.data = result;
@@ -239,7 +239,7 @@ async function loadMatchState() {
 }
 async function loadRecommendations(updateDataCenter = true) {
   try {
-    const response = await fetch("/api/recommendations", { cache: "no-store" });
+    const response = await fetch("api/recommendations", { cache: "no-store" });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
     matchUI.recommendations = result.items || [];
@@ -274,7 +274,7 @@ async function confirmCandidate(candidateId) {
   renderMatch();
   matchProgress("正在确认推荐，请稍候…", false, true);
   try {
-    const result = await matchRequest("/api/match-confirm", { job_id: matchUI.job.id, jd_text: matchUI.job.source, candidate_id: candidateId });
+    const result = await matchRequest("api/match-confirm", { job_id: matchUI.job.id, jd_text: matchUI.job.source, candidate_id: candidateId });
     if (!result.published) throw new Error(result.reason || "推荐未成功");
     matchUI.selected.delete(candidateId);
     try {
@@ -376,7 +376,7 @@ async function refreshHardFilters(showMessage = true) {
   matchUI.hardFilterReady = false;
   renderMatch();
   try {
-    const result = await matchRequest("/api/match-hard-filter", { job_id: matchUI.job.id, jd_text: matchUI.job.source, candidate_ids: candidateRecords().map((record) => record.record_id) });
+    const result = await matchRequest("api/match-hard-filter", { job_id: matchUI.job.id, jd_text: matchUI.job.source, candidate_ids: candidateRecords().map((record) => record.record_id) });
     matchUI.hardFilters = result.results || {};
     matchUI.hardFilterReady = true;
     for (const id of [...matchUI.selected]) if (!matchUI.hardFilters[id]?.passed) matchUI.selected.delete(id);
@@ -524,7 +524,7 @@ async function tagJob() {
   let started = false;
   matchProgress("正在检查这条 JD 是否需要重新打标签…");
   try {
-    const plan = await matchRequest("/api/match-tag-plan", { kind: "job", id: matchUI.job.id, jd_text: matchUI.job.source, rules });
+    const plan = await matchRequest("api/match-tag-plan", { kind: "job", id: matchUI.job.id, jd_text: matchUI.job.source, rules });
     if (!plan.pending_ids.length) {
       clearTimeout(matchUI.tagHideTimer);
       $("matchTagProgressPanel").hidden = true;
@@ -535,7 +535,7 @@ async function tagJob() {
     started = true;
     matchProgress("正在为这条 JD 打标签…");
     matchUI.tagAbortController = new AbortController();
-    const result = await matchRequest("/api/match-tag", { kind: "job", id: matchUI.job.id, jd_text: matchUI.job.source, rules }, matchUI.tagAbortController.signal);
+    const result = await matchRequest("api/match-tag", { kind: "job", id: matchUI.job.id, jd_text: matchUI.job.source, rules }, matchUI.tagAbortController.signal);
     matchUI.data.job_tags[matchUI.job.id] = result;
     renderMatch();
     updateTagProgress(1, 1, result.cached ? "JD · 复用现有标签" : "JD · 已生成新标签");
@@ -558,7 +558,7 @@ async function tagCandidates() {
   let skipped = 0;
   try {
     matchProgress("正在比对候选人资料和标签规则…");
-    const plan = await matchRequest("/api/match-tag-plan", { kind: "candidate", rules });
+    const plan = await matchRequest("api/match-tag-plan", { kind: "candidate", rules });
     skipped = plan.cached_count;
     const byId = new Map(records.map((record) => [record.record_id, record]));
     pending = plan.pending_ids.map((id) => byId.get(id)).filter(Boolean);
@@ -587,7 +587,7 @@ async function tagCandidates() {
     $("matchTagProgressCurrent").textContent = `正在等待 AI 返回：${name} · 已完成 ${done}/${pending.length}。单条请求最长约 90 秒，连接失败后会显示原因。`;
     let message = "";
     try {
-      const result = await matchRequest("/api/match-tag", { kind: "candidate", id: record.record_id, rules }, controller.signal);
+      const result = await matchRequest("api/match-tag", { kind: "candidate", id: record.record_id, rules }, controller.signal);
       matchUI.data.candidate_tags[record.record_id] = result;
       if (!result.cached) changed++;
       message = `${name} · ${result.cached ? "复用现有标签" : "已生成新标签"}`;
@@ -674,7 +674,7 @@ async function evaluateSelected() {
     $("matchEvalProgressCurrent").textContent = `正在并发评估：${name} · 已完成 ${done}/${ids.length}`;
     let message = "";
     try {
-      const result = await matchRequest("/api/match-evaluate", { job_id: jobId, jd_text: jdText, candidate_id: id, common_prompt: common, job_prompt: specific, force }, controller.signal);
+      const result = await matchRequest("api/match-evaluate", { job_id: jobId, jd_text: jdText, candidate_id: id, common_prompt: common, job_prompt: specific, force }, controller.signal);
       matchUI.data.evaluations[`${jobId}|${id}`] = result;
       delete matchUI.errors[id];
       result.cached ? reused++ : completed++;
@@ -715,7 +715,7 @@ async function confirmSelected() {
   try { for (const [index, id] of ids.entries()) {
     matchProgress(`正在确认推荐 ${index + 1}/${ids.length} 人…`, false, true);
     try {
-      const result = await matchRequest("/api/match-confirm", { job_id: job.id, jd_text: job.source, candidate_id: id });
+      const result = await matchRequest("api/match-confirm", { job_id: job.id, jd_text: job.source, candidate_id: id });
       if (!result.published) throw new Error(result.reason || "推荐未成功");
       succeeded++;
       matchUI.selected.delete(id);

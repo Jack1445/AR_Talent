@@ -26,25 +26,10 @@ class OAuthTests(unittest.TestCase):
 
 
     @patch.dict("os.environ", {"MP_OAUTH_CLIENT_ID": "client", "MP_OAUTH_CLIENT_SECRET": "secret"})
-    @patch("portal_server.login_with_mp")
-    @patch("portal_server.mp_oauth.userinfo", return_value={"sub": "mp-user", "phone": "13800138000", "roles": ["founder"]})
-    def test_alumni_without_founder_company_hr_is_rejected_before_account_binding(self, _userinfo, login_with_mp):
-        state = oauth_state("alumni")
-        handler = Handler.__new__(Handler)
-        handler.path = "/oauth/callback?code=auth-code&state=" + state
-        handler.headers = {"Cookie": "AR_OAUTH_STATE=" + state}
-        handler._redirect = unittest.mock.Mock()
-
-        handler._oauth_callback()
-
-        handler._redirect.assert_called_once_with("/alumni/?auth_error=founder_company_hr_required")
-        login_with_mp.assert_not_called()
-
-    @patch.dict("os.environ", {"MP_OAUTH_CLIENT_ID": "client", "MP_OAUTH_CLIENT_SECRET": "secret"})
     @patch("portal_server.account_data")
     @patch("portal_server.login_with_mp")
-    @patch("portal_server.mp_oauth.userinfo", return_value={"sub": "mp-user", "phone": "13800138000", "roles": ["founder_company_hr"]})
-    def test_alumni_founder_company_hr_can_login_without_founder(self, _userinfo, login_with_mp, account_data):
+    @patch("portal_server.mp_oauth.userinfo", return_value={"sub": "mp-user", "phone": "13800138000", "roles": []})
+    def test_alumni_mp_login_does_not_require_role(self, _userinfo, login_with_mp, account_data):
         state = oauth_state("alumni")
         handler = Handler.__new__(Handler)
         handler.path = "/oauth/callback?code=auth-code&state=" + state
